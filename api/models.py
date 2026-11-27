@@ -39,10 +39,11 @@ class Product(models.Model):
 class Order(models.Model):
     STATUS_CHOICES = [
         ('NEW', 'Новый'),
-        ('PROCESSING', 'Готовится'),
+        ('PROCESSING', 'Принят (Готовится)'),
         ('DELIVERING', 'В пути'),
         ('COMPLETED', 'Выполнен'),
-        ('CANCELLED', 'Отменен'),
+        ('AWAITING_REASON', 'Ожидает причину отмены'),
+        ('CANCELLED', 'Отклонен'),
     ]
 
     SLOT_CHOICES = [
@@ -55,9 +56,9 @@ class Order(models.Model):
     customer_name = models.CharField(max_length=100, verbose_name="Имя клиента")
     phone = models.CharField(max_length=30, verbose_name="Телефон")
     telegram = models.CharField(max_length=100, blank=True, null=True, verbose_name="Telegram юзернейм")
+    telegram_chat_id = models.CharField(max_length=50, blank=True, null=True, verbose_name="Telegram Chat ID клиента")
     address = models.CharField(max_length=255, verbose_name="Адрес / Ориентир")
 
-    # Поля для даты и временного слота доставки
     delivery_date = models.DateField(blank=True, null=True, verbose_name="Дата доставки")
     delivery_slot = models.CharField(
         max_length=30,
@@ -71,6 +72,7 @@ class Order(models.Model):
     notes = models.TextField(blank=True, null=True, verbose_name="Комментарий к заказу")
     total_amount = models.DecimalField(max_digits=12, decimal_places=0, verbose_name="Общая сумма")
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='NEW', verbose_name="Статус")
+    cancel_reason = models.TextField(blank=True, null=True, verbose_name="Причина отклонения")
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Дата создания")
 
     class Meta:
@@ -78,7 +80,7 @@ class Order(models.Model):
         verbose_name_plural = "Заказы"
 
     def __str__(self):
-        return f"Заказ №{self.id} — {self.customer_name} ({self.total_amount} сум)"
+        return f"Заказ №{self.id} — {self.customer_name} ({self.get_status_display()})"
 
 
 class OrderItem(models.Model):

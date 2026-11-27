@@ -24,6 +24,7 @@ class OrderItemSerializer(serializers.ModelSerializer):
 
 class OrderCreateSerializer(serializers.ModelSerializer):
     items = OrderItemSerializer(many=True)
+    status_display = serializers.CharField(source='get_status_display', read_only=True)
 
     class Meta:
         model = Order
@@ -32,14 +33,17 @@ class OrderCreateSerializer(serializers.ModelSerializer):
             'customer_name',
             'phone',
             'telegram',
+            'telegram_chat_id',
             'address',
-            'delivery_date',  # <--- Добавлено для синхронизации с React
-            'delivery_slot',  # <--- Добавлено для синхронизации с React
+            'delivery_date',
+            'delivery_slot',
             'lat',
             'lng',
             'notes',
             'total_amount',
             'status',
+            'status_display',
+            'cancel_reason',
             'items',
             'created_at'
         ]
