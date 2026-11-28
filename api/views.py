@@ -1,9 +1,9 @@
 import os
 import requests
 from django.views.decorators.csrf import csrf_exempt
-from django.http import JsonResponse
-from rest_framework import generics
-from rest_framework.decorators import api_view
+from rest_framework import generics, status
+from rest_framework.decorators import api_view, parser_classes
+from rest_framework.parsers import MultiPartParser, FormParser
 from rest_framework.response import Response
 from .models import Category, Product, Order
 from .serializers import CategorySerializer, ProductSerializer, OrderCreateSerializer
@@ -32,6 +32,49 @@ class ProductListView(generics.ListAPIView):
         if category:
             queryset = queryset.filter(category__slug=category)
         return queryset
+
+
+# Секретный PIN-код для управления товарами с сайта (совпадает с фронтендом)
+ADMIN_PIN_CODE = os.getenv('SITE_ADMIN_PIN', '2026')
+
+
+@api_view(['POST'])
+@parser_classes([MultiPartParser, FormParser])
+def admin_create_product(request):
+    """Создание нового товара прямо с сайта (с загрузкой картинки)"""
+    pin = request.headers.get('X-Admin-Pin') or request.data.get('admin_pin')
+    if str(pin) != str(ADMIN_PIN_CODE):
+        return Response({'detail': 'Неверный PIN-код администратора'}, status=status.HTTP_403_FORBIDDEN)
+
+    category_slug = request.data.get('category_slug', 'cakes')
+    category_obj, _ = Category.objects.get_or_create(
+        slug=category_slug,
+        defaults={'name': category_slug.capitalize()}
+    )
+
+    data = request.data.copy()
+    data['category'] = category_obj.id
+
+    serializer = ProductSerializer(data=data)
+    if serializer.is_valid():
+        serializer.save()
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
+    return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+@api_view(['DELETE'])
+def admin_delete_product(request, pk):
+    """Удаление товара с витрины по ID"""
+    pin = request.headers.get('X-Admin-Pin')
+    if str(pin) != str(ADMIN_PIN_CODE):
+        return Response({'detail': 'Неверный PIN-код администратора'}, status=status.HTTP_403_FORBIDDEN)
+
+    try:
+        product = Product.objects.get(pk=pk)
+        product.delete()
+        return Response({'ok': True}, status=status.HTTP_204_NO_CONTENT)
+    except Product.DoesNotExist:
+        return Response({'detail': 'Товар не найден'}, status=status.HTTP_404_NOT_FOUND)
 
 
 class OrderCreateView(generics.CreateAPIView):
